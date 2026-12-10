@@ -2,11 +2,11 @@
 
 [Demo](https://aps-extensions.autodesk.io/?extension=WebMCP)
 
-Exposes the viewer to AI agents through [WebMCP](https://webmachinelearning.github.io/webmcp/) (`navigator.modelContext`). Agents running in a WebMCP-capable browser can discover the page's tools and drive the viewer.
+Exposes the viewer to AI agents through [WebMCP](https://webmachinelearning.github.io/webmcp/) (`document.modelContext`). Agents running in a WebMCP-capable browser can discover the page's tools and drive the viewer.
 
 ## Usage
 
-Load the extension. In a browser that implements `navigator.modelContext`, the agent sees these tools:
+Load the extension. In a browser that implements `document.modelContext`, the agent sees these tools:
 
 | Tool | Purpose |
 | --- | --- |
@@ -16,7 +16,7 @@ Load the extension. In a browser that implements `navigator.modelContext`, the a
 | `viewer_select`, `viewer_isolate`, `viewer_hide`, `viewer_show`, `viewer_fit_to_view`, `viewer_reset` | Change what is shown |
 | `viewer_load_extension`, `viewer_unload_extension` | Manage viewer extensions |
 
-Without `navigator.modelContext` the extension loads but registers nothing, and logs a warning.
+Without `document.modelContext` the extension loads but registers nothing, and logs a warning.
 
 Edit [SKILL.md](contents/SKILL.md) to change what agents are told; it is fetched on every call, so no rebuild is needed.
 

@@ -1,4 +1,4 @@
 {
     "displayName": "WebMCP",
-    "description": "Exposes the Viewer SDK to AI agents through WebMCP (navigator.modelContext), together with a skill that explains how to use it."
+    "description": "Exposes the Viewer SDK to AI agents through WebMCP (document.modelContext), together with a skill that explains how to use it."
 }
