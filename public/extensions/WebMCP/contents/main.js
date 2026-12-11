@@ -1,4 +1,4 @@
-// Exposes the viewer to AI agents through WebMCP (navigator.modelContext).
+// Exposes the viewer to AI agents through WebMCP (document.modelContext).
 // - get_viewer_skill returns SKILL.md, which teaches the agent how to use the other tools and the Viewer SDK.
 // - The remaining tools are small, typed wrappers around common Viewer SDK calls (Viewer v8: async
 //   model APIs, no viewer.model, no three.js). They act on the first loaded model.
@@ -11,6 +11,13 @@
 
     const text = (value) => ({ content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] });
     const fail = (message) => ({ isError: true, content: [{ type: 'text', text: message }] });
+    const parseColor = (value) => {
+        const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(value).trim());
+        if (!match) throw new Error(`Invalid color "${value}". Use a hex string such as "#ff0000" or "#f00".`);
+        let hex = match[1];
+        if (hex.length === 3) hex = [...hex].map((c) => c + c).join('');
+        return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    };
     const idsSchema = { type: 'array', items: { type: 'integer' }, description: 'Viewer object ids (dbIds)' };
 
     class WebMCPExtension extends Autodesk.Viewing.Extension {
@@ -140,13 +147,40 @@
                     { properties: { dbIds: idsSchema }, required: ['dbIds'] },
                     ({ dbIds }) => { viewer.show(dbIds); return text({ hidden: viewer.getAggregateHiddenNodes() }); }),
 
+                this._tool('viewer_set_theming_color',
+                    'Color objects with a theming color (a tint over their own material; leaves geometry and materials unchanged). Replaces any theming color already set on those objects.',
+                    {
+                        properties: {
+                            dbIds: idsSchema,
+                            color: { type: 'string', description: 'Hex color, e.g. "#ff0000" or "#f00"' },
+                            intensity: { type: 'number', minimum: 0, maximum: 1, description: 'Strength of the tint, 0 to 1. Default 1.' },
+                            recursive: { type: 'boolean', description: 'Also color all descendants of each object. Default false.' }
+                        },
+                        required: ['dbIds', 'color']
+                    },
+                    ({ dbIds, color, intensity = 1, recursive = false }) => {
+                        if (!dbIds.length) return fail('dbIds is empty.');
+                        const [r, g, b] = parseColor(color);
+                        // The color is a Vector4 (r, g, b, intensity), all in [0, 1]; on v7 the math types come from three.js.
+                        const Vector4 = (Autodesk.Viewing.Math && Autodesk.Viewing.Math.Vector4) || (window.THREE && window.THREE.Vector4);
+                        if (!Vector4) return fail('This viewer build exposes no Vector4 type for theming colors.');
+                        const model = viewer.getFirstModel();
+                        for (const dbId of dbIds) viewer.setThemingColor(dbId, new Vector4(r, g, b, intensity), model, recursive);
+                        return text({ colored: dbIds.length, color, intensity, recursive });
+                    }),
+
+                this._tool('viewer_clear_theming_colors',
+                    'Remove theming colors set with viewer_set_theming_color from all objects of the model.',
+                    {},
+                    () => { viewer.clearThemingColors(viewer.getFirstModel()); return text('Done.'); }),
+
                 this._tool('viewer_fit_to_view', 'Zoom to the given objects, or to the current selection, or to the whole model when none.',
                     { properties: { dbIds: idsSchema } },
                     ({ dbIds }) => { viewer.fitToView(dbIds && dbIds.length ? dbIds : undefined); return text('Done.'); }),
 
-                this._tool('viewer_reset', 'Clear selection, restore visibility and the initial camera.',
+                this._tool('viewer_reset', 'Clear selection and theming colors, restore visibility and fit the whole model.',
                     {},
-                    () => { viewer.showAll(); viewer.select([]); viewer.fitToView(); return text('Done.'); }),
+                    () => { viewer.showAll(); viewer.select([]); viewer.clearThemingColors(viewer.getFirstModel()); viewer.fitToView(); return text('Done.'); }),
 
                 this._tool('viewer_load_extension', 'Load a viewer extension by id, e.g. Autodesk.Measure or Autodesk.Section.',
                     { properties: { extensionId: { type: 'string' }, options: { type: 'object' } }, required: ['extensionId'] },

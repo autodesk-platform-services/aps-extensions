@@ -14,6 +14,7 @@ Load the extension. In a browser that implements `document.modelContext`, the ag
 | `viewer_get_state` | Model, selection, isolated and hidden objects, loaded extensions |
 | `viewer_search`, `viewer_get_properties`, `viewer_get_children` | Find and inspect objects |
 | `viewer_select`, `viewer_isolate`, `viewer_hide`, `viewer_show`, `viewer_fit_to_view`, `viewer_reset` | Change what is shown |
+| `viewer_set_theming_color`, `viewer_clear_theming_colors` | Color objects with `setThemingColor` (hex color, optional intensity and recursion) and clear the colors |
 | `viewer_load_extension`, `viewer_unload_extension` | Manage viewer extensions |
 
 Without `document.modelContext` the extension loads but registers nothing, and logs a warning.
