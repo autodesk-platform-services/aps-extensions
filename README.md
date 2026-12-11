@@ -28,6 +28,7 @@ This sample is a collection of extensions ready to be reused. Just add reference
 9. [Phasing Extension](public/extensions/PhasingExtension)
 10. [Animation Editor](public/extensions/AnimationEditor)
 11. [Animation Player](public/extensions/AnimationPlayer)
+12. [WebMCP](public/extensions/WebMCP)
 
 Extensions were created using a [Basic Skeleton](public/extensions/_BasicSkeleton).
 
