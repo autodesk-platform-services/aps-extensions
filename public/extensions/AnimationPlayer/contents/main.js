@@ -36,8 +36,12 @@
                 return false;
             }
             this.model = model;
+            // The extension can be unloaded while it's still loading: stop then, and leave the model alone
             core = await SceneAnimator.loadTheatreCore();
-            this.animator = await new SceneAnimator(this.viewer, model).init();
+            if (this._unloaded) return true;
+            this.animator = new SceneAnimator(this.viewer, model);
+            await this.animator.init();
+            if (this._unloaded) return true;
             this.props = SceneAnimator.createProps(core.types, this.animator.modelSize());
             this._createPanel();
             this.viewer.container.addEventListener('dragover', this._onDragOver);
@@ -51,6 +55,7 @@
         }
 
         unload() {
+            this._unloaded = true;
             this._clear();
             if (this.animator) this.animator.dispose();
             this.viewer.container.removeEventListener('dragover', this._onDragOver);
@@ -98,11 +103,14 @@
             this._setStatus('Loading…');
             const response = await fetch(url);
             if (!response.ok) throw new Error(`Could not load the animation (${response.status} ${response.statusText})`);
-            this.loadAnimation(await response.json());
+            const state = await response.json();
+            if (this._unloaded) return;
+            this.loadAnimation(state);
         }
 
         // Loads a Theatre.js project state, as exported by the editor extension (or the Theatre.js studio)
         loadAnimation(state) {
+            if (this._unloaded) return; // e.g. a file that finished loading after the extension was unloaded
             if (!state || !state.sheetsById) throw new Error('Not an animation file');
             this._clear();
             const sheetName = state.sheetsById[SHEET_NAME] ? SHEET_NAME : Object.keys(state.sheetsById)[0];

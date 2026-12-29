@@ -173,9 +173,13 @@
                 console.warn('[AnimationEditor] Load a model before loading this extension');
                 return false;
             }
-            ({ core, studio } = await SceneAnimator.loadTheatreStudio());
             this.model = model;
-            this.animator = await new SceneAnimator(this.viewer, model).init();
+            // The extension can be unloaded while it's still loading: stop then, and leave the model alone
+            ({ core, studio } = await SceneAnimator.loadTheatreStudio());
+            if (this._unloaded) return true;
+            this.animator = new SceneAnimator(this.viewer, model);
+            await this.animator.init();
+            if (this._unloaded) return true;
             this.props = SceneAnimator.createProps(core.types, this.animator.modelSize());
 
             initStudio();
@@ -185,7 +189,7 @@
             this.project = core.getProject(this.projectId);
             this.sheet = this.project.sheet(SHEET_NAME);
             await this.project.ready;
-            if (activeExtension !== this) return true; // unloaded in the meantime
+            if (this._unloaded || activeExtension !== this) return true; // unloaded (or replaced) in the meantime
 
             // The studio keeps the project in the browser's local storage; bring back the objects animated last time
             for (const key of SceneAnimator.objectKeys(studio.createContentOfSaveFile(this.projectId), SHEET_NAME)) {
@@ -200,6 +204,7 @@
         }
 
         unload() {
+            this._unloaded = true;
             this.viewer.removeEventListener(Autodesk.Viewing.AGGREGATE_SELECTION_CHANGED_EVENT, this._onSelectionChanged);
             if (this._unsubscribeStudioSelection) this._unsubscribeStudioSelection();
             if (this._unbindStudio) this._unbindStudio();
