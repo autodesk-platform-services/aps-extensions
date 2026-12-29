@@ -92,6 +92,8 @@
             this.original = new Map(); // instanceId -> original world transform (Matrix4)
             this.tree = null;
             this._frame = 0;
+            this.disposed = false;
+            this._cancelInit = null;
         }
 
         static keyFor(dbId, name) {
@@ -155,18 +157,26 @@
             return value === 'hidden' ? states.Hidden : value === 'ghosted' ? states.Ghosted : states.Visible;
         }
 
+        // Waits for the model to load. When the animator is disposed in the meantime (e.g. the extension is unloaded
+        // while it's still loading), it leaves the model alone.
         async init() {
             if (!this.model.isLoadDone()) {
                 await new Promise(resolve => {
                     const onLoaded = (event) => {
                         if (event.model !== this.model) return;
+                        this._cancelInit();
+                    };
+                    this._cancelInit = () => {
                         this.viewer.removeEventListener(Autodesk.Viewing.GEOMETRY_LOADED_EVENT, onLoaded);
+                        this._cancelInit = null;
                         resolve();
                     };
                     this.viewer.addEventListener(Autodesk.Viewing.GEOMETRY_LOADED_EVENT, onLoaded);
                 });
             }
+            if (this.disposed) return this;
             this.tree = await this.model.getObjectTreeAsync();
+            if (this.disposed) return this;
             this.size = this._computeModelSize();
             // Loaded models are optimized for rendering (UsageHint.Static); animated instances need Dynamic
             this.previousUsageHint = this.instances.getUsageHint();
@@ -222,6 +232,7 @@
 
         // Starts animating a dbId. Returns false if it has no loaded geometry.
         add(dbId) {
+            if (this.disposed) return false;
             if (this.entries.has(dbId)) return true;
             const instanceIds = this._instancesOf(dbId);
             if (instanceIds.length === 0) return false;
@@ -374,6 +385,8 @@
 
         // Puts every animated element back as it was
         dispose() {
+            this.disposed = true;
+            if (this._cancelInit) this._cancelInit();
             if (this._frame) cancelAnimationFrame(this._frame);
             this._frame = 0;
             const visible = Autodesk.Viewing.Scene.VisibilityState.Visible;

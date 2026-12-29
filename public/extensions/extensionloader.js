@@ -75,9 +75,14 @@ function init(config) {
             currentViewer.unloadExtension(item.extension.name);
             return;
         }
+        const viewer = currentViewer;
+        // The checkbox can be unchecked (or the viewer replaced) while the extension is loading
+        const stillWanted = () => item.checkbox.checked && currentViewer === viewer;
         try {
             await loadExtensionFiles(item.extension);
-            await currentViewer.loadExtension(item.extension.name, item.extension.options);
+            if (!stillWanted()) return;
+            await viewer.loadExtension(item.extension.name, item.extension.options);
+            if (currentViewer === viewer && !item.checkbox.checked) viewer.unloadExtension(item.extension.name);
         } catch (err) {
             console.error(err);
             item.checkbox.checked = false;
