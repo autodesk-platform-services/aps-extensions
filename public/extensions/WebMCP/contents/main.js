@@ -24,6 +24,7 @@
         constructor(viewer, options) {
             super(viewer, options);
             this._toolNames = [];
+            this._registration = null;
         }
 
         load() {
@@ -32,9 +33,11 @@
                 console.warn('WebMCP: document.modelContext is not available in this browser, no tools registered.');
                 return true;
             }
+            // Aborting this removes the tools: Chrome's modelContext has no unregisterTool.
+            this._registration = new AbortController();
             for (const tool of this._tools()) {
                 try {
-                    modelContext.registerTool(tool);
+                    modelContext.registerTool(tool, { signal: this._registration.signal });
                     this._toolNames.push(tool.name);
                 } catch (err) {
                     console.warn(`WebMCP: could not register ${tool.name}`, err);
@@ -45,8 +48,14 @@
         }
 
         unload() {
-            for (const name of this._toolNames) {
-                try { document.modelContext.unregisterTool(name); } catch (err) { /* already gone */ }
+            if (this._registration) this._registration.abort();
+            this._registration = null;
+            // For polyfills that ignore the signal.
+            const modelContext = document.modelContext;
+            if (modelContext && typeof modelContext.unregisterTool === 'function') {
+                for (const name of this._toolNames) {
+                    try { modelContext.unregisterTool(name); } catch (err) { /* already gone */ }
+                }
             }
             this._toolNames = [];
             return true;
